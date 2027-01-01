@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#183A55"/>
+      <stop offset=".48" stop-color="#0C2037"/>
+      <stop offset="1" stop-color="#071321"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#65E5F2"/>
+      <stop offset="1" stop-color="#20C9EA"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FFFFFF" stop-opacity=".36"/>
+      <stop offset=".42" stop-color="#FFFFFF" stop-opacity=".02"/>
+      <stop offset="1" stop-color="#20C9EA" stop-opacity=".08"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="246" height="246" rx="58" fill="url(#tile)"/>
+  <rect x="6" y="6" width="244" height="244" rx="57" fill="url(#shine)" stroke="#B9F3FF" stroke-opacity=".38" stroke-width="2"/>
+  <path d="M42 190L77 119H107L72 190H42Z" fill="#F7FBFF"/>
+  <path d="M91 190L132 82H163L122 190H91Z" fill="#F7FBFF"/>
+  <path d="M141 190L181 49H214V190H185V119L164 190H141Z" fill="url(#cyan)"/>
+  <path d="M22 62Q128 -8 234 62" fill="none" stroke="#FFFFFF" stroke-opacity=".10" stroke-width="3"/>
+</svg>

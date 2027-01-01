@@ -1,0 +1,80 @@
+name: MOMENTUM · Android APK
+
+on:
+  push:
+    branches: [main, momentum-3.0-google-auth-cloud-sync]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "public/momentum-icon.svg"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - ".github/workflows/momentum-android-apk.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "public/momentum-icon.svg"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - ".github/workflows/momentum-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel an in-progress package build just because another commit arrived.
+# GitHub queues the latest run in this branch/ref group.
+concurrency:
+  group: momentum-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android-apk:
+    name: Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Initialize Android project
+        run: npx tauri android init
+      - name: Generate and apply MOMENTUM launcher icons
+        run: npx tauri icon public/momentum-icon.svg
+      - name: Build debug APK
+        run: npx tauri android build --apk --debug
+      - name: Verify APK exists
+        shell: bash
+        run: |
+          APK_DIR="src-tauri/gen/android/app/build/outputs/apk"
+          find "$APK_DIR" -type f -name "*.apk" -print
+          test -n "$(find "$APK_DIR" -type f -name "*.apk" -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOMENTUM-Android-APK
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
