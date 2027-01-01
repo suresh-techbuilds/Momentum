@@ -20,5 +20,5 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![commands::get_platform_info])
         .run(tauri::generate_context!())
-        .expect(\"error while running MOMENTUM Tauri application\");
+        .expect("error while running MOMENTUM Tauri application");
 }
