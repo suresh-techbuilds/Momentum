@@ -1,5 +1,6 @@
 import type { MomentumRepository } from '@/database/repository';
 import type { DatabaseSnapshot } from '@/database/types';
+import { DEFAULT_APP_SETTINGS, buildSeedCategories, buildSeedGoalsAndMilestones, buildSeedSchedules, settingsToEntries } from '@/database/seed';
 import { isSupabaseConfigured, restoreSession } from '@/services/supabaseClient';
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/$/, '');
@@ -95,8 +96,43 @@ async function fingerprint(snapshot: DatabaseSnapshot): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, '0')).join('');
 }
 
-function hasUserContent(snapshot: DatabaseSnapshot): boolean {
-  return snapshot.tasks.length > 0
+function sameSeedRecords<T extends { id: string }>(actual: T[], seed: T[], ignoredFields: string[]): boolean {
+  if (actual.length !== seed.length) return false;
+  const actualById = new Map(actual.map((item) => [item.id, item]));
+  return seed.every((seedItem) => {
+    const actualItem = actualById.get(seedItem.id);
+    if (!actualItem) return false;
+    const comparable = (item: T) => Object.fromEntries(
+      Object.entries(item).filter(([key]) => !ignoredFields.includes(key)),
+    );
+    return JSON.stringify(comparable(actualItem)) === JSON.stringify(comparable(seedItem));
+  });
+}
+
+/**
+ * Detect workspace data beyond the built-in starter content. A fresh install
+ * already has starter goals, categories and schedules; those defaults must
+ * not prevent it from pulling an existing cloud workspace.
+ */
+export function hasUserContent(snapshot: DatabaseSnapshot): boolean {
+  const seedTime = '2000-01-01T00:00:00.000Z';
+  const seedGoals = buildSeedGoalsAndMilestones(seedTime);
+  const seedSettings = settingsToEntries(DEFAULT_APP_SETTINGS, seedTime);
+  const hasCustomOrChangedSeedData =
+    !sameSeedRecords(snapshot.categories, buildSeedCategories(seedTime), ['createdAt'])
+    || !sameSeedRecords(snapshot.goals, seedGoals.goals, ['createdAt', 'updatedAt'])
+    || !sameSeedRecords(snapshot.milestones, seedGoals.milestones, ['createdAt'])
+    || !sameSeedRecords(snapshot.schedules, buildSeedSchedules(seedTime), ['createdAt', 'updatedAt'])
+    || snapshot.settings.length !== seedSettings.length
+    || seedSettings.some((setting) => {
+      const actual = snapshot.settings.find((item) => item.key === setting.key);
+      return !actual || actual.value !== setting.value;
+    });
+
+  return hasCustomOrChangedSeedData
+    || snapshot.tasks.length > 0
+    || snapshot.subtasks.length > 0
+    || snapshot.reminders.length > 0
     || snapshot.completions.length > 0
     || snapshot.focusSessions.length > 0
     || snapshot.activityHistory.some((entry) => entry.entityType !== 'system');
