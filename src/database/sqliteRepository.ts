@@ -26,7 +26,7 @@ import type {
   Task,
 } from './types';
 
-const DB_URL = 'sqlite:momentum.db';
+const DEFAULT_DB_URL = 'sqlite:momentum.db';
 
 function parseJsonArray<T>(raw: string | null | undefined, fallback: T[]): T[] {
   if (!raw) return fallback;
@@ -40,11 +40,12 @@ function parseJsonArray<T>(raw: string | null | undefined, fallback: T[]): T[] {
 
 export class SqliteRepository implements MomentumRepository {
   private db: Database | null = null;
+  constructor(private readonly dbUrl: string = DEFAULT_DB_URL) {}
 
   getMeta(): RepositoryMeta {
     return {
       engine: 'sqlite',
-      databaseName: 'momentum.db',
+      databaseName: this.dbUrl.replace(/^sqlite:/, ''),
       schemaVersion: CURRENT_SCHEMA_VERSION,
     };
   }
@@ -57,7 +58,7 @@ export class SqliteRepository implements MomentumRepository {
   }
 
   async init(): Promise<void> {
-    this.db = await Database.load(DB_URL);
+    this.db = await Database.load(this.dbUrl);
     await runMigrations(this.db);
 
     const existingCats = await this.db.select<Array<{ count: number }>>('SELECT COUNT(*) as count FROM categories');
@@ -496,10 +497,13 @@ export class SqliteRepository implements MomentumRepository {
 
   async exportSnapshot(): Promise<DatabaseSnapshot> {
     const data = await this.loadAll();
-    const settings: SettingEntry[] = Object.entries(data.settingsMap).map(([key, value]) => ({
-      key,
-      value,
-      updatedAt: new Date().toISOString(),
+    const settingRows = await this.getDb().select<Array<{ key: string; value: string; updated_at: string }>>(
+      'SELECT key, value, updated_at FROM settings ORDER BY key ASC'
+    );
+    const settings: SettingEntry[] = settingRows.map((row) => ({
+      key: row.key,
+      value: row.value,
+      updatedAt: row.updated_at,
     }));
     return {
       schemaVersion: CURRENT_SCHEMA_VERSION,

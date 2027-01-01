@@ -28,6 +28,7 @@ import {
 } from '@/services/notificationService';
 import type { NotificationCapability } from '@/services/notificationService';
 import { useApp } from '@/services/appContext';
+import { useAuth } from '@/services/authContext';
 
 const ACCENT_PRESETS = [
   { name: 'Aqua Splash', primary: '#70CFC5', secondary: '#9ADFD5', deep: '#397E79', highlight: '#D6C49A', bg: '#101719' },
@@ -37,6 +38,7 @@ const ACCENT_PRESETS = [
 ];
 
 export function SettingsPage() {
+  const { session, signOut } = useAuth();
   const {
     settings,
     repoMeta,
@@ -178,6 +180,9 @@ export function SettingsPage() {
         <div className="page-actions">
           <button type="button" className="btn" onClick={() => window.dispatchEvent(new Event('momentum:show-welcome'))}>
             <Sparkles size={14} /> Replay welcome
+          </button>
+          <button type="button" className="btn" onClick={() => void signOut()}>
+            Sign out{session?.user.email ? ` · ${session.user.email}` : ''}
           </button>
           <Badge tone={repoMeta?.engine === 'sqlite' ? 'aqua' : 'champagne'}>
             <HardDrive size={12} /> {repoMeta?.engine === 'sqlite' ? 'SQLite Native' : 'Web Local Fallback'}

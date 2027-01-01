@@ -37,6 +37,7 @@ import { getLocalDateString } from '@/services/dateService';
 import { normalizeErrorMessage } from '@/services/errorService';
 import type { ToastMessage } from '@/services/errorService';
 import { generateId } from '@/services/idService';
+import { stopCloudSync } from '@/services/syncService';
 import { cancelNativeScheduledReminder, dispatchDueReminderNotification, syncNativeScheduledReminders } from '@/services/notificationService';
 
 function hydrateSettings(map: Record<string, string>): AppSettings {
@@ -146,9 +147,11 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({
   children,
   injectedRepository,
+  userId,
 }: {
   children: React.ReactNode;
   injectedRepository?: MomentumRepository;
+  userId?: string;
 }) {
   const repoRef = useRef<MomentumRepository | null>(injectedRepository ?? null);
   const [ready, setReady] = useState(false);
@@ -232,9 +235,9 @@ export function AppProvider({
           if (!active) return;
           await hydrateFromRepo(injectedRepository);
         } else {
-          const { repository, fallbackNotice: notice } = await createRepository();
+          const { repository, fallbackNotice: notice } = await createRepository(userId);
+          if (!active) { if (userId) stopCloudSync(userId); return; }
           repoRef.current = repository;
-          if (!active) return;
           setFallbackNotice(notice);
           await hydrateFromRepo(repository);
         }
@@ -248,8 +251,9 @@ export function AppProvider({
     })();
     return () => {
       active = false;
+      if (userId) stopCloudSync(userId);
     };
-  }, [hydrateFromRepo, injectedRepository]);
+  }, [hydrateFromRepo, injectedRepository, userId]);
 
   const getRepo = useCallback((): MomentumRepository => {
     if (!repoRef.current) {
@@ -257,6 +261,28 @@ export function AppProvider({
     }
     return repoRef.current;
   }, []);
+
+  useEffect(() => {
+    const handleCloudUpdate = () => {
+      if (repoRef.current) void hydrateFromRepo(repoRef.current);
+    };
+    const handleSyncError = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      pushToast('Cloud sync unavailable', detail?.message ?? 'Your local workspace is still available. Sync will retry.', 'warning');
+    };
+    const handleSyncConflict = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      pushToast('Sync paused to protect your data', detail?.message ?? 'A cloud conflict needs attention. Local data has been preserved.', 'warning');
+    };
+    window.addEventListener('momentum:cloud-data-updated', handleCloudUpdate);
+    window.addEventListener('momentum:sync-error', handleSyncError);
+    window.addEventListener('momentum:sync-conflict', handleSyncConflict);
+    return () => {
+      window.removeEventListener('momentum:cloud-data-updated', handleCloudUpdate);
+      window.removeEventListener('momentum:sync-error', handleSyncError);
+      window.removeEventListener('momentum:sync-conflict', handleSyncConflict);
+    };
+  }, [hydrateFromRepo, pushToast, userId]);
 
   const recordActivity = useCallback(
     async (entityType: string, entityId: string | null, action: string, summary: string) => {

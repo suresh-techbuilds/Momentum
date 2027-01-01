@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "MOMENTUM \u2014 Build. Improve. Move Forward.",
+        "title": "MOMENTUM — Build. Improve. Move Forward.",
         "width": 1380,
         "height": 880,
         "minWidth": 360,
@@ -24,8 +24,9 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
-    }
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://*.supabase.co"
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,
@@ -43,6 +44,21 @@
       "preload": [
         "sqlite:momentum.db"
       ]
+    },
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": [
+            "momentum"
+          ],
+          "appLink": false
+        }
+      ],
+      "desktop": {
+        "schemes": [
+          "momentum"
+        ]
+      }
     }
   }
 }
