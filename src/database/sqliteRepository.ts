@@ -497,10 +497,13 @@ export class SqliteRepository implements MomentumRepository {
 
   async exportSnapshot(): Promise<DatabaseSnapshot> {
     const data = await this.loadAll();
-    const settings: SettingEntry[] = Object.entries(data.settingsMap).map(([key, value]) => ({
-      key,
-      value,
-      updatedAt: new Date().toISOString(),
+    const settingRows = await this.getDb().select<Array<{ key: string; value: string; updated_at: string }>>(
+      'SELECT key, value, updated_at FROM settings ORDER BY key ASC'
+    );
+    const settings: SettingEntry[] = settingRows.map((row) => ({
+      key: row.key,
+      value: row.value,
+      updatedAt: row.updated_at,
     }));
     return {
       schemaVersion: CURRENT_SCHEMA_VERSION,
