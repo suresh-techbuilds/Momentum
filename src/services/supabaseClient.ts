@@ -1,3 +1,5 @@
+import { openUrl } from '@tauri-apps/plugin-opener';
+
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/$/, '');
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? '';
 const SESSION_KEY = 'momentum.supabase.session.v1';
@@ -63,8 +65,11 @@ export async function startGoogleSignIn() {
   url.searchParams.set('redirect_to', redirect);
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 's256');
-  if (native && window.__TAURI__?.opener?.openUrl) await window.__TAURI__.opener.openUrl(url.toString());
-  else window.location.assign(url.toString());
+  if (native) {
+    await openUrl(url.toString());
+    return;
+  }
+  window.location.assign(url.toString());
 }
 
 export async function completeGoogleCallback(callback: string): Promise<SupabaseSession> {

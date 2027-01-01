@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseSession } from './supabaseClient';
+import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { completeGoogleCallback, isSupabaseConfigured, restoreSession, signOutSession, startGoogleSignIn } from './supabaseClient';
 
 interface AuthValue {
@@ -60,16 +61,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (active && authOperationRef.current === restoreOperation) setLoading(false);
     });
 
-    const deepLink = window.__TAURI__?.deepLink;
-    if (deepLink) {
-      void deepLink.getCurrent().then((urls) => {
-        const callback = urls?.find((url) => url.startsWith('momentum://auth/callback'));
-        if (active && callback) void handleCallback(callback);
-      }).catch(() => undefined);
-      void deepLink.onOpenUrl((urls) => {
-        const callback = urls.find((url) => url.startsWith('momentum://auth/callback'));
-        if (callback) void handleCallback(callback);
-      }).then((stop) => { unlisten = stop; if (!active) stop(); }).catch(() => undefined);
+    const isNativeTauri = '__TAURI_INTERNALS__' in window;
+    if (isNativeTauri) {
+      void getCurrent().then((urls) => {
+        const callback = urls?.find((url) => url.toString().startsWith('momentum://auth/callback'));
+        if (active && callback) void handleCallback(callback.toString());
+      }).catch((e) => {
+        if (active) setError(e instanceof Error ? `Could not read the Google sign-in callback: ${e.message}` : 'Could not read the Google sign-in callback.');
+      });
+      void onOpenUrl((urls) => {
+        const callback = urls.find((url) => url.toString().startsWith('momentum://auth/callback'));
+        if (callback) void handleCallback(callback.toString());
+      }).then((stop) => { unlisten = stop; if (!active) stop(); }).catch((e) => {
+        if (active) setError(e instanceof Error ? `Could not listen for the Google sign-in callback: ${e.message}` : 'Could not listen for the Google sign-in callback.');
+      });
     } else if (window.location.search.includes('code=')) {
       void handleCallback(window.location.href);
       window.history.replaceState({}, document.title, window.location.pathname);

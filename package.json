@@ -2,7 +2,7 @@
   "name": "momentum",
   "private": true,
   "version": "1.0.0",
-  "description": "MOMENTUM \u2014 Build. Improve. Move Forward. Local-first personal productivity and goal-management workspace built with React, TypeScript, Tauri 2, and SQLite.",
+  "description": "MOMENTUM — Build. Improve. Move Forward. Local-first personal productivity and goal-management workspace built with React, TypeScript, Tauri 2, and SQLite.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,7 +27,9 @@
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^2.15.0"
+    "recharts": "^2.15.0",
+    "@tauri-apps/plugin-deep-link": "^2.2.0",
+    "@tauri-apps/plugin-opener": "^2.2.5"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.2.0",
