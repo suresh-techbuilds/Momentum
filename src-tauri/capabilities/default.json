@@ -21,6 +21,9 @@
     "dialog:allow-open",
     "fs:default",
     "fs:allow-write-text-file",
-    "fs:allow-read-text-file"
+    "fs:allow-read-text-file",
+    "core:event:default",
+    "deep-link:default",
+    "opener:allow-open-url"
   ]
 }

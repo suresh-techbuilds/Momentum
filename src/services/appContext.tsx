@@ -146,9 +146,11 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({
   children,
   injectedRepository,
+  userId,
 }: {
   children: React.ReactNode;
   injectedRepository?: MomentumRepository;
+  userId?: string;
 }) {
   const repoRef = useRef<MomentumRepository | null>(injectedRepository ?? null);
   const [ready, setReady] = useState(false);
@@ -232,7 +234,7 @@ export function AppProvider({
           if (!active) return;
           await hydrateFromRepo(injectedRepository);
         } else {
-          const { repository, fallbackNotice: notice } = await createRepository();
+          const { repository, fallbackNotice: notice } = await createRepository(userId);
           repoRef.current = repository;
           if (!active) return;
           setFallbackNotice(notice);
@@ -249,7 +251,7 @@ export function AppProvider({
     return () => {
       active = false;
     };
-  }, [hydrateFromRepo, injectedRepository]);
+  }, [hydrateFromRepo, injectedRepository, userId]);
 
   const getRepo = useCallback((): MomentumRepository => {
     if (!repoRef.current) {

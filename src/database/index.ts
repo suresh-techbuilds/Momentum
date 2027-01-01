@@ -12,18 +12,19 @@ export type { MomentumRepository } from './repository';
 export { LocalStorageRepository } from './localStorageRepository';
 export { SqliteRepository } from './sqliteRepository';
 
-export async function createRepository(): Promise<{
+export async function createRepository(userId?: string): Promise<{
   repository: MomentumRepository;
   fallbackNotice: string | null;
 }> {
   if (isTauriRuntime()) {
     try {
-      const sqlite = new SqliteRepository();
+      const sqliteName = userId ? `sqlite:momentum-${userId.replace(/[^a-zA-Z0-9_-]/g, '')}.db` : undefined;
+      const sqlite = new SqliteRepository(sqliteName);
       await sqlite.init();
       return { repository: sqlite, fallbackNotice: null };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to open SQLite database.';
-      const local = new LocalStorageRepository();
+      const local = new LocalStorageRepository(userId ? `momentum_local_db_v1_${userId}` : undefined);
       await local.init();
       return {
         repository: local,

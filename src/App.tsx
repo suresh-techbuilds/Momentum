@@ -21,6 +21,8 @@ import {
 } from '@/pages';
 import { AppProvider, useApp } from '@/services/appContext';
 import { WelcomePage } from '@/pages/WelcomePage';
+import { AuthProvider, useAuth } from '@/services/authContext';
+import { AuthPage } from '@/pages/AuthPage';
 
 function AppShell() {
   const { ready, loadError, settings, fallbackNotice, createTask, createGoal, addMilestone, categories, goals, todayStr, pushToast } = useApp();
@@ -150,14 +152,15 @@ function AppShell() {
   );
 }
 
+function AuthenticatedApp() {
+  const { session, loading } = useAuth();
+  if (loading && !session) return <div className="app-shell" style={{ alignItems: 'center', justifyContent: 'center' }}><LoadingState message="Connecting to your MOMENTUM account…" /></div>;
+  if (!session) return <AuthPage />;
+  return <AppProvider key={session.user.id} userId={session.user.id}><AppShell /></AppProvider>;
+}
+
 export function App() {
-  return (
-    <ErrorBoundary>
-      <AppProvider>
-        <AppShell />
-      </AppProvider>
-    </ErrorBoundary>
-  );
+  return <ErrorBoundary><AuthProvider><AuthenticatedApp /></AuthProvider></ErrorBoundary>;
 }
 
 export default App;
