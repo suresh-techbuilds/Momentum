@@ -2,6 +2,7 @@ import { isTauriRuntime } from './backupService';
 import { LocalStorageRepository } from './localStorageRepository';
 import type { MomentumRepository } from './repository';
 import { SqliteRepository } from './sqliteRepository';
+import { startCloudSync } from '@/services/syncService';
 
 export * from './types';
 export * from './validation';
@@ -21,13 +22,15 @@ export async function createRepository(userId?: string): Promise<{
       const sqliteName = userId ? `sqlite:momentum-${userId.replace(/[^a-zA-Z0-9_-]/g, '')}.db` : undefined;
       const sqlite = new SqliteRepository(sqliteName);
       await sqlite.init();
-      return { repository: sqlite, fallbackNotice: null };
+      const synced = userId ? await startCloudSync(sqlite, userId) : sqlite;
+      return { repository: synced, fallbackNotice: null };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to open SQLite database.';
       const local = new LocalStorageRepository(userId ? `momentum_local_db_v1_${userId}` : undefined);
       await local.init();
+      const synced = userId ? await startCloudSync(local, userId) : local;
       return {
-        repository: local,
+        repository: synced,
         fallbackNotice: `SQLite initialization failed (${message}). Using browser local storage fallback for this session.`,
       };
     }
@@ -35,5 +38,6 @@ export async function createRepository(userId?: string): Promise<{
 
   const local = new LocalStorageRepository(userId ? `momentum_local_db_v1_${userId}` : undefined);
   await local.init();
-  return { repository: local, fallbackNotice: null };
+  const synced = userId ? await startCloudSync(local, userId) : local;
+  return { repository: synced, fallbackNotice: null };
 }
