@@ -33,7 +33,7 @@ export async function createRepository(userId?: string): Promise<{
     }
   }
 
-  const local = new LocalStorageRepository();
+  const local = new LocalStorageRepository(userId ? `momentum_local_db_v1_${userId}` : undefined);
   await local.init();
   return { repository: local, fallbackNotice: null };
 }
