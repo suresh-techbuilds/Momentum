@@ -1,4 +1,4 @@
-import { openUrl } from '@tauri-apps/plugin-opener';
+import { invoke } from '@tauri-apps/api/core';
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/$/, '');
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? '';
@@ -66,7 +66,26 @@ export async function startGoogleSignIn() {
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 's256');
   if (native) {
-    await openUrl(url.toString());
+    try {
+      await invoke<void>('open_oauth_url', { url: url.toString() });
+    } catch (error) {
+      if (error instanceof Error) throw error;
+      if (typeof error === 'string' && error.trim()) throw new Error(error);
+      if (error && typeof error === 'object') {
+        const detail = error as Record<string, unknown>;
+        const message = detail.message ?? detail.error ?? detail.details;
+        if (typeof message === 'string' && message.trim()) throw new Error(message);
+        try {
+          const serialized = JSON.stringify(error);
+          if (serialized && serialized !== '{}') throw new Error(serialized);
+        } catch (serializationError) {
+          if (serializationError instanceof Error && serializationError.message !== 'Unknown error') {
+            throw serializationError;
+          }
+        }
+      }
+      throw new Error('The native Android browser launcher returned an unknown error.');
+    }
     return;
   }
   window.location.assign(url.toString());
@@ -101,9 +120,6 @@ export async function restoreSession(): Promise<SupabaseSession | null> {
     const refreshed = await authPost<Omit<SupabaseSession, 'expires_at'>>('token?grant_type=refresh_token', { refresh_token: cached.refresh_token });
     return persist(refreshed);
   } catch {
-    // Keep the cached identity available for local-first offline use. Cloud
-    // requests will retry when connectivity returns; do not sign the user out
-    // merely because token refresh could not reach Supabase.
     return cached;
   }
 }
