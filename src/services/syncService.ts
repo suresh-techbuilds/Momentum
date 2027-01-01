@@ -6,6 +6,7 @@ const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/$/, ''
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? '';
 const REVISION_PREFIX = 'momentum.cloud.revision.';
 const HASH_PREFIX = 'momentum.cloud.snapshot-hash.';
+const NOTICE_PREFIX = 'momentum.cloud.notice.';
 const POLL_INTERVAL_MS = 30_000;
 const PUSH_DEBOUNCE_MS = 1_000;
 
@@ -36,6 +37,21 @@ function emit(name: string, detail?: Record<string, unknown>) {
 
 function revisionKey(userId: string) { return `${REVISION_PREFIX}${userId}`; }
 function hashKey(userId: string) { return `${HASH_PREFIX}${userId}`; }
+function noticeKey(userId: string) { return `${NOTICE_PREFIX}${userId}`; }
+
+export function getCloudSyncNotice(userId: string): { type: 'error' | 'conflict'; message: string } | null {
+  try {
+    const raw = localStorage.getItem(noticeKey(userId));
+    return raw ? JSON.parse(raw) as { type: 'error' | 'conflict'; message: string } : null;
+  } catch { return null; }
+}
+
+function emitNotice(userId: string, type: 'error' | 'conflict', message: string) {
+  localStorage.setItem(noticeKey(userId), JSON.stringify({ type, message }));
+  emit(type === 'conflict' ? 'momentum:sync-conflict' : 'momentum:sync-error', { message });
+}
+
+function clearNotice(userId: string) { localStorage.removeItem(noticeKey(userId)); }
 
 async function getToken(userId: string): Promise<string> {
   const session = await restoreSession();
@@ -64,7 +80,17 @@ async function requestRows(userId: string): Promise<RemoteWorkspace | null> {
 }
 
 async function fingerprint(snapshot: DatabaseSnapshot): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify(snapshot));
+  const byId = <T extends { id: string }>(items: T[]) => [...items].sort((a, b) => a.id.localeCompare(b.id));
+  const stable = {
+    ...snapshot,
+    exportedAt: '',
+    categories: byId(snapshot.categories), goals: byId(snapshot.goals), milestones: byId(snapshot.milestones),
+    tasks: byId(snapshot.tasks), subtasks: byId(snapshot.subtasks), schedules: byId(snapshot.schedules),
+    reminders: byId(snapshot.reminders), completions: byId(snapshot.completions),
+    focusSessions: byId(snapshot.focusSessions), activityHistory: byId(snapshot.activityHistory),
+    settings: [...snapshot.settings].sort((a, b) => a.key.localeCompare(b.key)),
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(stable));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, '0')).join('');
 }
@@ -133,6 +159,7 @@ export async function startCloudSync(repository: MomentumRepository, userId: str
   let busy = false;
   let dirty = false;
   let blocked = false;
+  let mutationVersion = 0;
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let poller: ReturnType<typeof setInterval> | undefined;
   let lastRevision = localStorage.getItem(revisionKey(userId));
@@ -140,12 +167,14 @@ export async function startCloudSync(repository: MomentumRepository, userId: str
 
   const conflict = (message: string) => {
     blocked = true;
-    emit('momentum:sync-conflict', { message });
+    emitNotice(userId, 'conflict', message);
   };
 
   const pushLocal = async () => {
     if (stopped || busy || blocked || !dirty) return;
     busy = true;
+    const versionAtStart = mutationVersion;
+    let failed = false;
     try {
       const snapshot = await repository.exportSnapshot();
       const remote = await requestRows(userId);
@@ -166,26 +195,28 @@ export async function startCloudSync(repository: MomentumRepository, userId: str
       lastRevision = revision;
       lastHash = await fingerprint(snapshot);
       saveSyncMarkers(userId, revision, lastHash);
-      dirty = false;
+      if (mutationVersion === versionAtStart) dirty = false;
+      clearNotice(userId);
       emit('momentum:sync-status', { status: 'synced', updatedAt: new Date().toISOString() });
     } catch (error) {
-      emit('momentum:sync-error', {
-        message: error instanceof Error ? error.message : 'Cloud sync is temporarily unavailable.',
-      });
+      failed = true;
+      emitNotice(userId, 'error', error instanceof Error ? error.message : 'Cloud sync is temporarily unavailable.');
     } finally {
       busy = false;
-      if (dirty && !blocked && !stopped) schedulePush();
+      if (dirty && !blocked && !stopped) schedulePush(failed ? POLL_INTERVAL_MS : PUSH_DEBOUNCE_MS);
     }
   };
 
-  const schedulePush = () => {
+  const schedulePush = (delay = PUSH_DEBOUNCE_MS) => {
     if (stopped || blocked) return;
     if (debounce) clearTimeout(debounce);
-    debounce = setTimeout(() => { void pushLocal(); }, PUSH_DEBOUNCE_MS);
+    debounce = setTimeout(() => { void pushLocal(); }, delay);
   };
 
   const pullIfUnchanged = async () => {
     if (stopped || busy || dirty || blocked) return;
+    busy = true;
+    const versionAtStart = mutationVersion;
     try {
       const remote = await requestRows(userId);
       if (!remote) {
@@ -195,20 +226,22 @@ export async function startCloudSync(repository: MomentumRepository, userId: str
       if (remote.revision === lastRevision) return;
       const localSnapshot = await repository.exportSnapshot();
       const localHash = await fingerprint(localSnapshot);
-      if (!lastHash || localHash !== lastHash) {
+      if (mutationVersion !== versionAtStart || !lastHash || localHash !== lastHash) {
         conflict('This device has unsynced local changes and another device has updated the cloud workspace. Local data was kept; automatic sync is paused.');
         return;
       }
       await repository.importSnapshot(remote.payload);
       lastRevision = remote.revision;
-      lastHash = await fingerprint(remote.payload);
+      lastHash = await fingerprint(await repository.exportSnapshot());
       saveSyncMarkers(userId, lastRevision, lastHash);
+      clearNotice(userId);
       emit('momentum:cloud-data-updated');
       emit('momentum:sync-status', { status: 'synced', updatedAt: new Date().toISOString() });
     } catch (error) {
-      emit('momentum:sync-error', {
-        message: error instanceof Error ? error.message : 'Could not check for cloud updates.',
-      });
+      emitNotice(userId, 'error', error instanceof Error ? error.message : 'Could not check for cloud updates.');
+    } finally {
+      busy = false;
+      if (dirty && !blocked && !stopped) schedulePush();
     }
   };
 
@@ -233,8 +266,9 @@ export async function startCloudSync(repository: MomentumRepository, userId: str
       } else if (localHash === lastHash) {
         await repository.importSnapshot(remote.payload);
         lastRevision = remote.revision;
-        lastHash = await fingerprint(remote.payload);
+        lastHash = await fingerprint(await repository.exportSnapshot());
         saveSyncMarkers(userId, lastRevision, lastHash);
+        clearNotice(userId);
         emit('momentum:cloud-data-updated');
       } else {
         conflict('This device has local changes while the cloud workspace has also changed. No data was overwritten; automatic sync is paused.');
@@ -242,18 +276,17 @@ export async function startCloudSync(repository: MomentumRepository, userId: str
     } else if (!hasUserContent(localSnapshot)) {
       await repository.importSnapshot(remote.payload);
       lastRevision = remote.revision;
-      lastHash = await fingerprint(remote.payload);
+      lastHash = await fingerprint(await repository.exportSnapshot());
       saveSyncMarkers(userId, lastRevision, lastHash);
+      clearNotice(userId);
       emit('momentum:cloud-data-updated');
     } else {
       conflict('A cloud workspace already exists and this device contains local data. No data was overwritten; export a backup before resolving the conflict.');
     }
   } catch (error) {
     dirty = true;
-    emit('momentum:sync-error', {
-      message: error instanceof Error ? error.message : 'Cloud sync could not start. Local workspace remains available.',
-    });
-    schedulePush();
+    emitNotice(userId, 'error', error instanceof Error ? error.message : 'Cloud sync could not start. Local workspace remains available.');
+    schedulePush(POLL_INTERVAL_MS);
   }
 
   poller = setInterval(() => { void pullIfUnchanged(); }, POLL_INTERVAL_MS);
@@ -271,6 +304,7 @@ export async function startCloudSync(repository: MomentumRepository, userId: str
       if (MUTATING_METHODS.has(String(property))) {
         return async (...args: unknown[]) => {
           const result = await (value as (...values: unknown[]) => Promise<unknown>).apply(target, args);
+          mutationVersion += 1;
           dirty = true;
           schedulePush();
           return result;

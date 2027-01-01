@@ -282,7 +282,7 @@ export function AppProvider({
       window.removeEventListener('momentum:sync-error', handleSyncError);
       window.removeEventListener('momentum:sync-conflict', handleSyncConflict);
     };
-  }, [hydrateFromRepo, pushToast]);
+  }, [hydrateFromRepo, pushToast, userId]);
 
   const recordActivity = useCallback(
     async (entityType: string, entityId: string | null, action: string, summary: string) => {
