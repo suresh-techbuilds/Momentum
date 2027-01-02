@@ -203,7 +203,7 @@ export function TasksPage({ focusTaskId, onFocusTaskHandled }: { focusTaskId?: s
           recurrenceEndDate: form.recurrenceEndDate || null,
           notes: form.notes,
         });
-        await saveTaskReminder(editingTask.id, form.reminderAt || null);
+        await saveTaskReminder(editingTask.id, form.status === 'completed' || form.status === 'cancelled' ? null : form.reminderAt || null);
         pushToast('Task updated', form.title, 'success');
       } else {
         const subtaskTitles = form.subtasksText
@@ -222,7 +222,7 @@ export function TasksPage({ focusTaskId, onFocusTaskHandled }: { focusTaskId?: s
           estimatedMinutes: estMins !== null && Number.isFinite(estMins) ? estMins : null,
           recurrenceRule: form.recurrenceRule,
           recurrenceEndDate: form.recurrenceEndDate || null,
-          reminderAt: form.reminderAt || null,
+          reminderAt: form.status === 'completed' || form.status === 'cancelled' ? null : form.reminderAt || null,
           notes: form.notes,
           subtaskTitles,
         });
