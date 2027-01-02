@@ -80,14 +80,30 @@ jobs:
         run: npx tauri android init
       - name: Generate and apply MOMENTUM launcher icons
         run: npx tauri icon public/momentum-icon.svg
-      - name: Build debug APK
-        run: npx tauri android build --apk --debug
-      - name: Verify APK exists
+      - name: Build ABI-split debug APKs without embedded Rust debug data
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_DEV_STRIP: "debuginfo"
+        run: npx tauri android build --apk --debug --split-per-abi
+      - name: Verify APK structure, signature, and package metadata
         shell: bash
         run: |
           APK_DIR="src-tauri/gen/android/app/build/outputs/apk"
-          find "$APK_DIR" -type f -name "*.apk" -print
-          test -n "$(find "$APK_DIR" -type f -name "*.apk" -print -quit)"
+          mapfile -d '' APK_FILES < <(find "$APK_DIR" -type f -name "*.apk" -print0)
+          if [[ ${#APK_FILES[@]} -eq 0 ]]; then
+            echo "::error::No APK files were produced."
+            exit 1
+          fi
+
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          for apk in "${APK_FILES[@]}"; do
+            echo "Verifying $apk"
+            unzip -t "$apk" >/dev/null
+            "$APKSIGNER" verify --verbose "$apk"
+            "$AAPT" dump badging "$apk" | grep -q '^package: name='
+          done
+          printf 'Verified %s ABI-specific APK(s).\n' "${#APK_FILES[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: MOMENTUM-Android-APK
