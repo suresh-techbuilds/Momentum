@@ -26,12 +26,11 @@ import { AuthPage } from '@/pages/AuthPage';
 
 function AppShell() {
   const { session } = useAuth();
-  const googleName = session?.user.user_metadata?.full_name?.trim() || session?.user.user_metadata?.name?.trim();
   const [savedName, setSavedName] = useState(() => {
     try { return window.localStorage.getItem('momentum.profile.displayName.v1')?.trim() ?? ''; }
     catch { return ''; }
   });
-  const displayName = googleName || savedName;
+  const displayName = savedName;
   const { ready, loadError, settings, fallbackNotice, createTask, createGoal, addMilestone, categories, goals, todayStr, pushToast } = useApp();
   const [route, setRoute] = useState<NavRoute>('dashboard');
   const [taskToEditId, setTaskToEditId] = useState<string | null>(null);
@@ -50,7 +49,7 @@ function AppShell() {
   }, []);
 
   const finishWelcome = (name?: string) => {
-    const nextName = (googleName || name || savedName).trim();
+    const nextName = (name || savedName).trim();
     if (nextName) {
       setSavedName(nextName);
       try { window.localStorage.setItem('momentum.profile.displayName.v1', nextName); } catch { /* Keep this session usable if storage is restricted. */ }
@@ -130,7 +129,7 @@ function AppShell() {
     );
   }
 
-  if (!welcomeComplete) return <WelcomePage displayName={displayName || undefined} onContinue={finishWelcome} />;
+  if (!welcomeComplete) return <WelcomePage displayName={savedName || undefined} onContinue={finishWelcome} />;
 
   return (
     <div className="app-shell">
