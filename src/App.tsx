@@ -25,7 +25,6 @@ import { AuthProvider, useAuth } from '@/services/authContext';
 import { AuthPage } from '@/pages/AuthPage';
 
 function AppShell() {
-  const { session } = useAuth();
   const [savedName, setSavedName] = useState(() => {
     try { return window.localStorage.getItem('momentum.profile.displayName.v1')?.trim() ?? ''; }
     catch { return ''; }
