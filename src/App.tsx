@@ -135,7 +135,7 @@ function AppShell() {
             {fallbackNotice}
           </div>
         )}
-        {route === 'dashboard' && <DashboardPage onNavigate={handleNavigate} />}
+        {route === 'dashboard' && <DashboardPage onNavigate={handleNavigate} displayName={displayName || undefined} />}
         {route === 'goals' && <GoalsPage />}
         {route === 'tasks' && <TasksPage />}
         {route === 'calendar' && <CalendarPage />}
