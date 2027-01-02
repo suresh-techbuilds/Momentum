@@ -63,6 +63,8 @@ export async function startGoogleSignIn() {
   const url = new URL(`${SUPABASE_URL}/auth/v1/authorize`);
   url.searchParams.set('provider', 'google');
   url.searchParams.set('redirect_to', redirect);
+  // Ask Google to show the account-consent screen on each explicit sign-in.
+  url.searchParams.set('prompt', 'consent');
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 's256');
   if (native) {

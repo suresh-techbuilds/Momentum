@@ -876,6 +876,7 @@ export function AppProvider({
     async (id: string, minutes: number): Promise<void> => {
       const existing = reminders.find((r) => r.id === id);
       if (!existing) return;
+      await cancelNativeScheduledReminder(id);
       const nowIso = new Date().toISOString();
       const updated: Reminder = {
         ...existing,
@@ -899,6 +900,7 @@ export function AppProvider({
         pushToast('Complete the task first', 'This reminder stays active until its linked task is completed.', 'warning');
         return;
       }
+      await cancelNativeScheduledReminder(id);
       const nowIso = new Date().toISOString();
       const nextIso = advanceRecurringReminderIso(existing.remindAt, existing.recurrenceRule, settings.timezone);
       const updated: Reminder = nextIso
@@ -966,7 +968,8 @@ export function AppProvider({
           const delivery = await dispatchDueReminderNotification(
             rem.title,
             rem.message || 'MOMENTUM reminder',
-            notificationsEnabledRef.current
+            notificationsEnabledRef.current,
+            rem.id
           );
           const updated: Reminder = {
             ...rem,
