@@ -788,9 +788,9 @@ export function CalendarPage() {
         open={remModalOpen}
         title="Schedule Reminder"
         onClose={() => setRemModalOpen(false)}
-        size="sm"
+        size="full"
       >
-        <form className="stack-md" onSubmit={(e) => void handleSaveReminder(e)}>
+        <form className="stack-md reminder-editor-form" onSubmit={(e) => void handleSaveReminder(e)}>
           {remError && <div className="notice-banner danger">{remError}</div>}
           <div className="form-group">
             <label className="form-label" htmlFor="rem-title">Title *</label>
