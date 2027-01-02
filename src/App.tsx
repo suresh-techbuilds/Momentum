@@ -35,13 +35,13 @@ function AppShell() {
   const { ready, loadError, settings, fallbackNotice, createTask, createGoal, addMilestone, categories, goals, todayStr, pushToast } = useApp();
   const [route, setRoute] = useState<NavRoute>('dashboard');
   const [welcomeComplete, setWelcomeComplete] = useState(() => {
-    try { return window.localStorage.getItem('momentum.welcome.v1') === 'complete'; }
+    try { return window.localStorage.getItem('momentum.welcome.v2') === 'complete'; }
     catch { return false; }
   });
 
   useEffect(() => {
     const replayWelcome = () => {
-      try { window.localStorage.removeItem('momentum.welcome.v1'); } catch { /* Session replay still works. */ }
+      try { window.localStorage.removeItem('momentum.welcome.v2'); } catch { /* Session replay still works. */ }
       setWelcomeComplete(false);
     };
     window.addEventListener('momentum:show-welcome', replayWelcome);
@@ -54,7 +54,7 @@ function AppShell() {
       setSavedName(nextName);
       try { window.localStorage.setItem('momentum.profile.displayName.v1', nextName); } catch { /* Keep this session usable if storage is restricted. */ }
     }
-    try { window.localStorage.setItem('momentum.welcome.v1', 'complete'); } catch { /* Keep this session usable if storage is restricted. */ }
+    try { window.localStorage.setItem('momentum.welcome.v2', 'complete'); } catch { /* Keep this session usable if storage is restricted. */ }
     setWelcomeComplete(true);
   };
   const [quickAddOpen, setQuickAddOpen] = useState(false);
