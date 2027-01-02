@@ -81,6 +81,22 @@ jobs:
         run: npx tauri icon public/momentum-icon.svg
       - name: Build installers
         run: npx tauri build
+      - name: Verify desktop installers and generate SHA-256 checksums
+        shell: bash
+        run: |
+          BUNDLE_DIR="src-tauri/target/release/bundle"
+          mapfile -d '' INSTALLERS < <(find "$BUNDLE_DIR" -type f \( -name "*.msi" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.dmg" \) -print0)
+          if [[ ${#INSTALLERS[@]} -eq 0 ]]; then
+            echo "::error::No desktop installer files were produced."
+            exit 1
+          fi
+
+          CHECKSUM_FILE="$BUNDLE_DIR/SHA256SUMS.txt"
+          : > "$CHECKSUM_FILE"
+          for installer in "${INSTALLERS[@]}"; do
+            sha256sum "$installer" >> "$CHECKSUM_FILE"
+          done
+          printf 'Verified %s desktop installer(s).\n' "${#INSTALLERS[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
@@ -90,5 +106,6 @@ jobs:
             src-tauri/target/release/bundle/**/*.deb
             src-tauri/target/release/bundle/**/*.AppImage
             src-tauri/target/release/bundle/**/*.dmg
+            src-tauri/target/release/bundle/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
