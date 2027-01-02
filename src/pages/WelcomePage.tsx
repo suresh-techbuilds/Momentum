@@ -2,7 +2,8 @@ import { ArrowRight, CalendarDays, CheckCircle2, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BrandMark } from '@/components/BrandMark';
 
-export function WelcomePage({ onContinue }: { onContinue: () => void }) {
+export function WelcomePage({ displayName, onContinue }: { displayName?: string; onContinue: (name?: string) => void }) {
+  const [nameDraft, setNameDraft] = useState('');
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -21,14 +22,22 @@ export function WelcomePage({ onContinue }: { onContinue: () => void }) {
         </div>
         <div className="welcome-date"><CalendarDays size={14} /> {date}</div>
         <p className="welcome-eyebrow"><Sparkles size={14} /> A fresh page. A clear direction.</p>
-        <h1 id="welcome-title">Build.<br /><span>Improve.</span><br />Move Forward.</h1>
+        {displayName ? (
+          <h1 id="welcome-title">Welcome,<br /><span>{displayName}</span></h1>
+        ) : (
+          <div className="welcome-name-entry">
+            <h1 id="welcome-title">Welcome to<br /><span>MOMENTUM.</span></h1>
+            <label className="sr-only" htmlFor="momentum-welcome-name">Your name</label>
+            <input id="momentum-welcome-name" className="input" autoComplete="name" placeholder="What should we call you?" value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} />
+          </div>
+        )}
         <p className="welcome-copy">You don't need to do everything today. Choose what matters, take the next step, and let consistent work add up.</p>
         <div className="welcome-principles">
           <div><CheckCircle2 size={17} /><span>Focus on today's priorities</span></div>
           <div><CheckCircle2 size={17} /><span>Turn big goals into clear milestones</span></div>
           <div><CheckCircle2 size={17} /><span>Track progress without chasing perfection</span></div>
         </div>
-        <button type="button" className="welcome-cta" onClick={onContinue}>Start today <ArrowRight size={18} /></button>
+        <button type="button" className="welcome-cta" onClick={() => onContinue(displayName ?? nameDraft.trim())} disabled={!displayName && nameDraft.trim().length < 2}>Start today <ArrowRight size={18} /></button>
         <p className="welcome-footnote">Every meaningful result begins with one deliberate step.</p>
       </section>
       <div className="welcome-orbit" aria-hidden="true"><div /><div /><div /></div>

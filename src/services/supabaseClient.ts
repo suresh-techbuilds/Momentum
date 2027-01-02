@@ -7,7 +7,7 @@ const VERIFIER_KEY = 'momentum.supabase.pkce.verifier.v1';
 
 export interface SupabaseSession {
   access_token: string; refresh_token: string; token_type: string;
-  expires_in: number; expires_at: number; user: { id: string; email?: string };
+  expires_in: number; expires_at: number; user: { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } };
 }
 
 function configured() { return Boolean(SUPABASE_URL && KEY); }

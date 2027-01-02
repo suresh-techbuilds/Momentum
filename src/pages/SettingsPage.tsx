@@ -58,6 +58,7 @@ export function SettingsPage() {
 
   const [capability, setCapability] = useState<NotificationCapability | null>(null);
   const [pendingRestore, setPendingRestore] = useState<DatabaseSnapshot | null>(null);
+  const [pendingSignOut, setPendingSignOut] = useState(false);
   const [restoreErrors, setRestoreErrors] = useState<string[]>([]);
   const [draftColors, setDraftColors] = useState({
     accentPrimary: settings.accentPrimary,
@@ -181,7 +182,7 @@ export function SettingsPage() {
           <button type="button" className="btn" onClick={() => window.dispatchEvent(new Event('momentum:show-welcome'))}>
             <Sparkles size={14} /> Replay welcome
           </button>
-          <button type="button" className="btn" onClick={() => void signOut()}>
+          <button type="button" className="btn" onClick={() => setPendingSignOut(true)}>
             Sign out{session?.user.email ? ` · ${session.user.email}` : ''}
           </button>
           <Badge tone={repoMeta?.engine === 'sqlite' ? 'aqua' : 'champagne'}>
@@ -518,6 +519,17 @@ export function SettingsPage() {
             void importDatabaseSnapshot(pendingRestore);
           }
           setPendingRestore(null);
+        }}
+      />
+      <ConfirmDialog
+        open={pendingSignOut}
+        title="Sign out of MOMENTUM?"
+        description="Are you sure you want to sign out? Your saved workspace data will remain on this device."
+        confirmLabel="Sign out"
+        onCancel={() => setPendingSignOut(false)}
+        onConfirm={() => {
+          setPendingSignOut(false);
+          void signOut();
         }}
       />
     </div>

@@ -25,6 +25,13 @@ import { AuthProvider, useAuth } from '@/services/authContext';
 import { AuthPage } from '@/pages/AuthPage';
 
 function AppShell() {
+  const { session } = useAuth();
+  const googleName = session?.user.user_metadata?.full_name?.trim() || session?.user.user_metadata?.name?.trim();
+  const [savedName, setSavedName] = useState(() => {
+    try { return window.localStorage.getItem('momentum.profile.displayName.v1')?.trim() ?? ''; }
+    catch { return ''; }
+  });
+  const displayName = googleName || savedName;
   const { ready, loadError, settings, fallbackNotice, createTask, createGoal, addMilestone, categories, goals, todayStr, pushToast } = useApp();
   const [route, setRoute] = useState<NavRoute>('dashboard');
   const [welcomeComplete, setWelcomeComplete] = useState(() => {
@@ -41,7 +48,12 @@ function AppShell() {
     return () => window.removeEventListener('momentum:show-welcome', replayWelcome);
   }, []);
 
-  const finishWelcome = () => {
+  const finishWelcome = (name?: string) => {
+    const nextName = (googleName || name || savedName).trim();
+    if (nextName) {
+      setSavedName(nextName);
+      try { window.localStorage.setItem('momentum.profile.displayName.v1', nextName); } catch { /* Keep this session usable if storage is restricted. */ }
+    }
     try { window.localStorage.setItem('momentum.welcome.v1', 'complete'); } catch { /* Keep this session usable if storage is restricted. */ }
     setWelcomeComplete(true);
   };
@@ -111,7 +123,7 @@ function AppShell() {
     );
   }
 
-  if (!welcomeComplete) return <WelcomePage onContinue={finishWelcome} />;
+  if (!welcomeComplete) return <WelcomePage displayName={displayName || undefined} onContinue={finishWelcome} />;
 
   return (
     <div className="app-shell">
