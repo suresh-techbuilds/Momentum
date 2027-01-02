@@ -52,10 +52,12 @@ export async function syncNativeScheduledReminders(
       const fireAt = effectiveReminderDate(reminder);
       if (Number.isNaN(fireAt.getTime()) || fireAt.getTime() <= now) continue;
 
-      notif.sendNotification({
+      await notif.sendNotification({
         id: nativeReminderNotificationId(reminder.id),
         title: reminder.title,
         body: reminder.message || 'MOMENTUM reminder',
+        ongoing: true,
+        autoCancel: false,
         schedule: notif.Schedule.at(fireAt, false, true),
       });
     }
@@ -69,7 +71,10 @@ export async function cancelNativeScheduledReminder(reminderId: string): Promise
   if (!isAndroidTauriRuntime()) return;
   try {
     const notif = await import('@tauri-apps/plugin-notification');
-    await notif.cancel([nativeReminderNotificationId(reminderId)]);
+    const id = nativeReminderNotificationId(reminderId);
+    // Cancel a future alarm and remove an already-delivered ongoing alert.
+    await notif.cancel([id]).catch(() => undefined);
+    await notif.removeActive([{ id }]).catch(() => undefined);
   } catch {
     // Cancellation is best-effort; the app's local reminder state remains authoritative.
   }
@@ -80,13 +85,26 @@ export async function cancelNativeScheduledReminder(reminderId: string): Promise
 export async function dispatchDueReminderNotification(
   title: string,
   body: string,
-  enabled: boolean
+  enabled: boolean,
+  reminderId: string
 ): Promise<DeliveryStatus> {
   if (!enabled) return 'shown_in_app';
   if (isAndroidTauriRuntime()) {
     try {
       const notif = await import('@tauri-apps/plugin-notification');
-      return (await notif.isPermissionGranted()) ? 'sent_native' : 'permission_denied';
+      if (!(await notif.isPermissionGranted())) return 'permission_denied';
+      const id = nativeReminderNotificationId(reminderId);
+      // Android may already have delivered the scheduled notification. If it
+      // is not active, deliver a foreground fallback instead of silently
+      // marking the reminder as sent.
+      try {
+        const active = await notif.active();
+        if (active.some((item) => item.id === id)) return 'sent_native';
+      } catch {
+        // Continue with the fallback when the active-notification query fails.
+      }
+      await notif.sendNotification({ id, title, body, ongoing: true, autoCancel: false });
+      return 'sent_native';
     } catch {
       return 'failed';
     }

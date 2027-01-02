@@ -25,15 +25,14 @@ import { AuthProvider, useAuth } from '@/services/authContext';
 import { AuthPage } from '@/pages/AuthPage';
 
 function AppShell() {
-  const { session } = useAuth();
-  const googleName = session?.user.user_metadata?.full_name?.trim() || session?.user.user_metadata?.name?.trim();
   const [savedName, setSavedName] = useState(() => {
     try { return window.localStorage.getItem('momentum.profile.displayName.v1')?.trim() ?? ''; }
     catch { return ''; }
   });
-  const displayName = googleName || savedName;
+  const displayName = savedName;
   const { ready, loadError, settings, fallbackNotice, createTask, createGoal, addMilestone, categories, goals, todayStr, pushToast } = useApp();
   const [route, setRoute] = useState<NavRoute>('dashboard');
+  const [taskToEditId, setTaskToEditId] = useState<string | null>(null);
   const [welcomeComplete, setWelcomeComplete] = useState(() => {
     try { return window.localStorage.getItem('momentum.welcome.v2') === 'complete'; }
     catch { return false; }
@@ -49,7 +48,7 @@ function AppShell() {
   }, []);
 
   const finishWelcome = (name?: string) => {
-    const nextName = (googleName || name || savedName).trim();
+    const nextName = (name || savedName).trim();
     if (nextName) {
       setSavedName(nextName);
       try { window.localStorage.setItem('momentum.profile.displayName.v1', nextName); } catch { /* Keep this session usable if storage is restricted. */ }
@@ -68,6 +67,12 @@ function AppShell() {
 
   const handleNavigate = useCallback((next: NavRoute) => {
     setRoute(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleOpenTask = useCallback((taskId: string) => {
+    setTaskToEditId(taskId);
+    setRoute('tasks');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -123,7 +128,7 @@ function AppShell() {
     );
   }
 
-  if (!welcomeComplete) return <WelcomePage displayName={displayName || undefined} onContinue={finishWelcome} />;
+  if (!welcomeComplete) return <WelcomePage displayName={savedName || undefined} onContinue={finishWelcome} />;
 
   return (
     <div className="app-shell">
@@ -135,10 +140,10 @@ function AppShell() {
             {fallbackNotice}
           </div>
         )}
-        {route === 'dashboard' && <DashboardPage onNavigate={handleNavigate} />}
+        {route === 'dashboard' && <DashboardPage onNavigate={handleNavigate} displayName={displayName || undefined} />}
         {route === 'goals' && <GoalsPage />}
-        {route === 'tasks' && <TasksPage />}
-        {route === 'calendar' && <CalendarPage />}
+        {route === 'tasks' && <TasksPage focusTaskId={taskToEditId} onFocusTaskHandled={() => setTaskToEditId(null)} />}
+        {route === 'calendar' && <CalendarPage onOpenTask={handleOpenTask} />}
         {route === 'analytics' && <AnalyticsPage />}
         {route === 'settings' && <SettingsPage />}
       </main>

@@ -26,12 +26,12 @@ export function WelcomePage({ displayName, onContinue }: { displayName?: string;
           <h1 id="welcome-title">Welcome,<br /><span>{displayName}</span></h1>
         ) : (
           <div className="welcome-name-entry">
-            <h1 id="welcome-title">Welcome to<br /><span>MOMENTUM.</span></h1>
+            <h1 id="welcome-title">How should we<br /><span>greet you?</span></h1>
             <label className="sr-only" htmlFor="momentum-welcome-name">Your name</label>
-            <input id="momentum-welcome-name" className="input" autoComplete="name" placeholder="What should we call you?" value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} />
+            <input id="momentum-welcome-name" className="input" autoComplete="name" placeholder="Enter your name" value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} />
           </div>
         )}
-        <p className="welcome-copy">You don't need to do everything today. Choose what matters, take the next step, and let consistent work add up.</p>
+        <p className="welcome-copy">Choose the name you’d like MOMENTUM to use. It will appear in your home screen greeting and can be changed later in your profile settings.</p>
         <div className="welcome-principles">
           <div><CheckCircle2 size={17} /><span>Focus on today's priorities</span></div>
           <div><CheckCircle2 size={17} /><span>Turn big goals into clear milestones</span></div>

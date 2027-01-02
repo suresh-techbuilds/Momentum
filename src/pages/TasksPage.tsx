@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   Check,
@@ -62,16 +62,26 @@ const DEFAULT_TASK_FORM = (todayStr: string): TaskFormState => ({
   subtasksText: '',
 });
 
-export function TasksPage() {
+function toDateTimeLocalValue(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return String(date.getFullYear()) + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+}
+
+export function TasksPage({ focusTaskId, onFocusTaskHandled }: { focusTaskId?: string | null; onFocusTaskHandled?: () => void } = {}) {
   const {
     categories,
     goals,
     milestones,
     tasks,
+    reminders,
     subtasks,
     todayStr,
     createTask,
     updateTask,
+    saveTaskReminder,
     toggleTaskComplete,
     deleteTask,
     addSubtask,
@@ -141,7 +151,8 @@ export function TasksPage() {
     setEditorOpen(true);
   };
 
-  const openEdit = (t: Task) => {
+  const openEdit = useCallback((t: Task) => {
+    const linkedReminder = reminders.find((reminder) => reminder.taskId === t.id && reminder.status !== 'dismissed');
     setEditingTask(t);
     setForm({
       title: t.title,
@@ -155,13 +166,22 @@ export function TasksPage() {
       estimatedMinutes: t.estimatedMinutes !== null ? String(t.estimatedMinutes) : '',
       recurrenceRule: t.recurrenceRule,
       recurrenceEndDate: t.recurrenceEndDate ?? '',
-      reminderAt: '',
+      reminderAt: toDateTimeLocalValue(linkedReminder?.snoozedUntil ?? linkedReminder?.remindAt),
       notes: t.notes,
       subtasksText: '',
     });
     setFormError('');
     setEditorOpen(true);
-  };
+  }, [reminders]);
+
+  useEffect(() => {
+    if (!focusTaskId) return;
+    const task = tasks.find((item) => item.id === focusTaskId);
+    if (task) {
+      openEdit(task);
+      onFocusTaskHandled?.();
+    }
+  }, [focusTaskId, onFocusTaskHandled, openEdit, tasks]);
 
   const handleSaveTask = async (e: FormEvent) => {
     e.preventDefault();
@@ -183,6 +203,7 @@ export function TasksPage() {
           recurrenceEndDate: form.recurrenceEndDate || null,
           notes: form.notes,
         });
+        await saveTaskReminder(editingTask.id, form.status === 'completed' || form.status === 'cancelled' ? null : form.reminderAt || null);
         pushToast('Task updated', form.title, 'success');
       } else {
         const subtaskTitles = form.subtasksText
@@ -201,7 +222,7 @@ export function TasksPage() {
           estimatedMinutes: estMins !== null && Number.isFinite(estMins) ? estMins : null,
           recurrenceRule: form.recurrenceRule,
           recurrenceEndDate: form.recurrenceEndDate || null,
-          reminderAt: form.reminderAt || null,
+          reminderAt: form.status === 'completed' || form.status === 'cancelled' ? null : form.reminderAt || null,
           notes: form.notes,
           subtaskTitles,
         });
@@ -682,9 +703,8 @@ export function TasksPage() {
               </div>
             )}
 
-            {!editingTask && (
-              <div className="form-group">
-                <label className="form-label" htmlFor="task-rem">Optional Reminder</label>
+            <div className="form-group">
+                <label className="form-label" htmlFor="task-rem">Reminder Date &amp; Time</label>
                 <input
                   id="task-rem"
                   type="datetime-local"
@@ -693,7 +713,6 @@ export function TasksPage() {
                   onChange={(e) => setForm({ ...form, reminderAt: e.target.value })}
                 />
               </div>
-            )}
 
             <div className="form-group full">
               <label className="form-label" htmlFor="task-notes">Notes</label>

@@ -526,3 +526,43 @@
 @media (prefers-reduced-motion: reduce) {
   .glass-bottom-item { transition: none; }
 }
+
+
+/* Desktop navigation: deeper optical-glass material to match the mobile dock. */
+.glass-nav-rail.optical-glass {
+  background:
+    radial-gradient(120% 42% at 0% 0%, rgba(65, 211, 232, .14), transparent 58%),
+    radial-gradient(90% 34% at 100% 100%, rgba(0, 214, 201, .10), transparent 62%),
+    linear-gradient(145deg, rgba(236, 249, 255, .105), rgba(23, 39, 58, .54) 42%, rgba(7, 17, 31, .68));
+  -webkit-backdrop-filter: blur(26px) saturate(185%) contrast(108%);
+  backdrop-filter: blur(26px) saturate(185%) contrast(108%);
+  border-color: rgba(220, 244, 255, .24);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .34),
+    inset 1px 0 0 rgba(255, 255, 255, .12),
+    inset 0 -1px 0 rgba(0, 0, 0, .28),
+    0 18px 48px rgba(0, 0, 0, .34),
+    0 0 26px rgba(32, 201, 234, .06);
+}
+.glass-nav-rail.optical-glass::before {
+  background:
+    radial-gradient(100% 38% at 0% 0%, rgba(151, 230, 255, .22), transparent 62%),
+    linear-gradient(118deg, rgba(255,255,255,.25), transparent 24%, transparent 76%, rgba(255,255,255,.06));
+  opacity: .82;
+}
+.glass-nav-rail .glass-nav-item {
+  min-height: 44px;
+  border-radius: 13px;
+}
+.glass-nav-rail .glass-nav-item.active {
+  background: linear-gradient(135deg, rgba(255,255,255,.17), rgba(0,214,201,.12) 58%, rgba(32,201,234,.07));
+  border-color: rgba(205, 242, 255, .30);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 5px 18px rgba(0,0,0,.14), 0 0 18px rgba(0,214,201,.08);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-nav-rail.optical-glass {
+    background: rgba(13, 25, 40, .96);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -24,7 +24,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', shortcut: '1', icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Home', shortLabel: 'Home', shortcut: '1', icon: LayoutDashboard },
   { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', shortcut: '2', icon: CheckSquare },
   { id: 'goals', label: 'Goals', shortLabel: 'Goals', shortcut: '3', icon: Target },
   { id: 'calendar', label: 'Calendar', shortLabel: 'Plan', shortcut: '4', icon: CalendarDays },
