@@ -34,6 +34,7 @@ function AppShell() {
   const displayName = googleName || savedName;
   const { ready, loadError, settings, fallbackNotice, createTask, createGoal, addMilestone, categories, goals, todayStr, pushToast } = useApp();
   const [route, setRoute] = useState<NavRoute>('dashboard');
+  const [taskToEditId, setTaskToEditId] = useState<string | null>(null);
   const [welcomeComplete, setWelcomeComplete] = useState(() => {
     try { return window.localStorage.getItem('momentum.welcome.v2') === 'complete'; }
     catch { return false; }
@@ -68,6 +69,12 @@ function AppShell() {
 
   const handleNavigate = useCallback((next: NavRoute) => {
     setRoute(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleOpenTask = useCallback((taskId: string) => {
+    setTaskToEditId(taskId);
+    setRoute('tasks');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -137,8 +144,8 @@ function AppShell() {
         )}
         {route === 'dashboard' && <DashboardPage onNavigate={handleNavigate} displayName={displayName || undefined} />}
         {route === 'goals' && <GoalsPage />}
-        {route === 'tasks' && <TasksPage />}
-        {route === 'calendar' && <CalendarPage />}
+        {route === 'tasks' && <TasksPage focusTaskId={taskToEditId} onFocusTaskHandled={() => setTaskToEditId(null)} />}
+        {route === 'calendar' && <CalendarPage onOpenTask={handleOpenTask} />}
         {route === 'analytics' && <AnalyticsPage />}
         {route === 'settings' && <SettingsPage />}
       </main>

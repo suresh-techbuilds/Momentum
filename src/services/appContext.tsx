@@ -109,6 +109,7 @@ export interface AppContextValue {
 
   createTask: (input: TaskInput & { reminderAt?: string | null; subtaskTitles?: string[] }) => Promise<Task>;
   updateTask: (id: string, patch: Partial<Task>) => Promise<void>;
+  saveTaskReminder: (taskId: string, remindAt: string | null) => Promise<void>;
   toggleTaskComplete: (taskId: string) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
 
@@ -669,6 +670,34 @@ export function AppProvider({
     [getRepo, recordActivity, reminders, settings.timezone, syncGoalProgress, tasks]
   );
 
+  const saveTaskReminder = useCallback(
+    async (taskId: string, remindAt: string | null): Promise<void> => {
+      const task = tasks.find((item) => item.id === taskId);
+      if (!task) throw new Error('The linked task could not be found.');
+      const linked = reminders.filter((item) => item.taskId === taskId);
+      if (!remindAt) {
+        for (const reminder of linked) {
+          await cancelNativeScheduledReminder(reminder.id);
+          await getRepo().deleteReminder(reminder.id);
+        }
+        if (linked.length > 0) setReminders((prev) => prev.filter((item) => item.taskId !== taskId));
+        return;
+      }
+      validateReminderInput({ title: task.title, remindAt, recurrenceRule: task.recurrenceRule });
+      const parsed = new Date(remindAt);
+      if (Number.isNaN(parsed.getTime())) throw new Error('Choose a valid reminder date and time.');
+      const nowIso = new Date().toISOString();
+      const existing = linked.find((item) => item.status !== 'dismissed');
+      const next: Reminder = existing
+        ? { ...existing, title: task.title, message: task.notes || 'Scheduled task reminder', remindAt: parsed.toISOString(), recurrenceRule: task.recurrenceRule, status: 'scheduled', snoozedUntil: null, deliveryStatus: 'pending', updatedAt: nowIso }
+        : { id: generateId('rem'), taskId: task.id, goalId: task.goalId, title: task.title, message: task.notes || 'Scheduled task reminder', remindAt: parsed.toISOString(), recurrenceRule: task.recurrenceRule, status: 'scheduled', snoozedUntil: null, deliveryStatus: 'pending', lastTriggeredAt: null, createdAt: nowIso, updatedAt: nowIso };
+      if (existing) await cancelNativeScheduledReminder(existing.id);
+      await getRepo().upsertReminder(next);
+      setReminders((prev) => existing ? prev.map((item) => item.id === existing.id ? next : item) : [...prev, next].sort((a, b) => a.remindAt.localeCompare(b.remindAt)));
+    },
+    [getRepo, reminders, tasks]
+  );
+
   const toggleTaskComplete = useCallback(
     async (taskId: string): Promise<void> => {
       const existing = tasks.find((t) => t.id === taskId);
@@ -1133,6 +1162,7 @@ export function AppProvider({
       deleteMilestone,
       createTask,
       updateTask,
+      saveTaskReminder,
       toggleTaskComplete,
       deleteTask,
       addSubtask,

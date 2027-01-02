@@ -71,7 +71,7 @@ const DEFAULT_SCHEDULE: ScheduleFormState = {
   isActive: true,
 };
 
-export function CalendarPage() {
+export function CalendarPage({ onOpenTask }: { onOpenTask?: (taskId: string) => void } = {}) {
   const {
     goals,
     milestones,
@@ -101,6 +101,7 @@ export function CalendarPage() {
 
   const [remModalOpen, setRemModalOpen] = useState(false);
   const [remTitle, setRemTitle] = useState('');
+  const [remTaskId, setRemTaskId] = useState('');
   const [remMessage, setRemMessage] = useState('');
   const [remAt, setRemAt] = useState(`${todayStr}T19:00`);
   const [remRule, setRemRule] = useState<RecurrenceRule>('none');
@@ -260,8 +261,10 @@ export function CalendarPage() {
         message: remMessage,
         remindAt: remAt,
         recurrenceRule: remRule,
+        taskId: remTaskId || null,
       });
       setRemTitle('');
+      setRemTaskId('');
       setRemMessage('');
       setRemRule('none');
       setRemModalOpen(false);
@@ -288,6 +291,7 @@ export function CalendarPage() {
             className="btn"
             onClick={() => {
               setRemAt(`${selectedDate}T19:00`);
+              setRemTaskId('');
               setRemError('');
               setRemModalOpen(true);
             }}
@@ -595,7 +599,7 @@ export function CalendarPage() {
                 <div className="card-title">Reminders ({reminders.length})</div>
                 <div className="card-subtitle">Local alerts with snooze and delivery transparency</div>
               </div>
-              <button type="button" className="btn btn-sm btn-deep" onClick={() => setRemModalOpen(true)}>
+              <button type="button" className="btn btn-sm btn-deep" onClick={() => { setRemAt(`${selectedDate}T19:00`); setRemTaskId(''); setRemError(''); setRemModalOpen(true); }}>
                 <Plus size={13} /> Add
               </button>
             </div>
@@ -616,6 +620,11 @@ export function CalendarPage() {
                         {formatDateTimeLabel(r.snoozedUntil ?? r.remindAt, settings.timezone)} · {deliveryStatusLabel(r.deliveryStatus)}
                       </div>
                       <div className="row-gap" style={{ gap: 4 }}>
+                        {r.taskId && tasks.some((task) => task.id === r.taskId) && (
+                          <button type="button" className="btn btn-sm" onClick={() => onOpenTask?.(r.taskId!)} title="Open linked task date and time settings">
+                            <Edit3 size={11} /> Edit task
+                          </button>
+                        )}
                         {r.status !== 'dismissed' && (
                           <>
                             <button
@@ -803,6 +812,21 @@ export function CalendarPage() {
               onChange={(e) => setRemTitle(e.target.value)}
               placeholder="e.g., Evening Study Block"
             />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="rem-task">Link to Task (optional)</label>
+            <select id="rem-task" className="select" value={remTaskId} onChange={(e) => {
+              const nextTaskId = e.target.value;
+              setRemTaskId(nextTaskId);
+              const linkedTask = tasks.find((task) => task.id === nextTaskId);
+              if (linkedTask) {
+                setRemTitle(linkedTask.title);
+                if (linkedTask.dueDate) setRemAt(linkedTask.dueDate + 'T' + (linkedTask.dueTime || '19:00'));
+              }
+            }}>
+              <option value="">Standalone reminder</option>
+              {tasks.filter((task) => task.status !== 'cancelled').map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
+            </select>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="rem-at">Date &amp; Time *</label>
