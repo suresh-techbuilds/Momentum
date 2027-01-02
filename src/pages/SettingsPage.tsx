@@ -168,6 +168,23 @@ export function SettingsPage() {
     );
   };
 
+  const handleNotificationToggle = async (enabled: boolean) => {
+    if (!enabled) {
+      await updateSettings({ notificationsEnabled: false });
+      return;
+    }
+    const res = await requestNotificationPermission();
+    setCapability(res);
+    if (res.permission !== 'granted') {
+      await updateSettings({ notificationsEnabled: false });
+      pushToast('Notifications not enabled', res.caveat, 'warning');
+      return;
+    }
+    await updateSettings({ notificationsEnabled: true });
+    await syncNativeScheduledReminders(reminders, true);
+    pushToast('Notifications enabled', res.caveat, 'success');
+  };
+
   return (
     <div className="stack-md">
       <div className="page-header">
@@ -423,7 +440,7 @@ export function SettingsPage() {
             <input
               type="checkbox"
               checked={settings.notificationsEnabled}
-              onChange={(e) => void updateSettings({ notificationsEnabled: e.target.checked })}
+              onChange={(e) => void handleNotificationToggle(e.target.checked)}
             />
             Enable native reminders and OS notifications
           </label>

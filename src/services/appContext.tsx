@@ -1212,6 +1212,7 @@ export function AppProvider({
       deleteMilestone,
       createTask,
       updateTask,
+      saveTaskReminder,
       toggleTaskComplete,
       deleteTask,
       addSubtask,
